@@ -57,25 +57,15 @@ static TRANSACTION_STATUS_E updateBalancingState(ADBMS_CellMonitorData* cellMoni
     {
         for(uint16_t i = 0; i < NUM_CELL_MON; i++)
         {
-            float pwmDutyCycle = 100.0f;
-
-            static uint32_t lastPwmUpdate = 0;
-            // Update pwm every 10 sec based on die temp
-            if(HAL_GetTick() - lastPwmUpdate > 10000)
-            {
-                // Only considered an update once each cell monitor duty cycle has been computed
-                if(i == (NUM_CELL_MON - 1))
-                {
-                    lastPwmUpdate = HAL_GetTick();
-                }
-                pwmDutyCycle = lookup(taskData->cellMonitor[i].dieTemp, &dischargePwmTable);
-            }
+            taskData->pwmDutyCycle = 100.0f;
+            // TODO: Update pwm every 10 sec based on die temp
+            taskData->pwmDutyCycle = lookup(taskData->cellMonitor[i].dieTemp, &dischargePwmTable);
             
             for(uint16_t j = 0; j < NUM_CELLS_PER_CELL_MONITOR; j++)
             {
                 if(taskData->cellMonitor[i].cellVoltage[j] > (floor + 0.010))
                 {
-                    cellMonitorData[i].dischargePWM[j] = pwmDutyCycle;
+                    cellMonitorData[i].dischargePWM[j] = taskData->pwmDutyCycle;
                 }
                 else
                 {
@@ -99,7 +89,7 @@ static TRANSACTION_STATUS_E updateBalancingState(ADBMS_CellMonitorData* cellMoni
     {
         if(taskData->minCellVoltage > MIN_CELL_FAULT_VOLTAGE)
         {
-            floor = taskData->minCellVoltage + 0.001f;
+            floor = taskData->minCellVoltage;
         }
 
         for(uint16_t i = 0; i < NUM_CELL_MON; i++)
@@ -127,7 +117,8 @@ static TRANSACTION_STATUS_E updateBalancingState(ADBMS_CellMonitorData* cellMoni
 
     if(allVoltageSensorStatusGood)
     {
-        taskData->balancingEnabled = (FORCE_BALANCING_ON /**|| forceEnableBalancing_state.data**/);
+        // taskData->balancingEnabled = (HAL_GetTick() > 5000);
+        taskData->balancingEnabled = 0;
     }
 
     return status;
@@ -221,6 +212,8 @@ void runUpdateCellMonitorTask()
             for(uint32_t j = 0; j < NUM_CELLS_PER_CELL_MONITOR; j++)
             {
                 taskData.cellMonitor[i].cellVoltage[j] = cellMonitorData[i].cellVoltage[j];
+
+                taskData.cellMonitor[i].dischargePWM[j] = cellMonitorData[i].dischargePWM[j];
 
                 taskData.cellMonitor[i].cellVoltageStatus[j] = GOOD;
 
@@ -327,24 +320,24 @@ void runUpdateCellMonitorTask()
         updateBatteryStatistics(&taskData);
     }
 
-    // telemetryStatus = updateBalancingState(cellMonitorData, &taskData);
+    telemetryStatus = updateBalancingState(cellMonitorData, &taskData);
 
-    // if(telemetryStatus == TRANSACTION_CHAIN_BREAK_ERROR)
-    // {
-    //     Debug("Chain Break!\n");
-    // }
-    // else if(telemetryStatus == TRANSACTION_SPI_ERROR)
-    // {
-    //     Debug("SPI Failure!\n");
-    // }
-    // else if(telemetryStatus == TRANSACTION_POR_ERROR)
-    // {
-    //     Debug("Failed to correct power on reset error!\n");
-    // }
-    // else if(telemetryStatus == TRANSACTION_COMMAND_COUNTER_ERROR)
-    // {
-    //     Debug("Persistent Command Counter Error!\n");
-    // }
+    if(telemetryStatus == TRANSACTION_CHAIN_BREAK_ERROR)
+    {
+        Debug("Chain Break!\n");
+    }
+    else if(telemetryStatus == TRANSACTION_SPI_ERROR)
+    {
+        Debug("SPI Failure!\n");
+    }
+    else if(telemetryStatus == TRANSACTION_POR_ERROR)
+    {
+        Debug("Failed to correct power on reset error!\n");
+    }
+    else if(telemetryStatus == TRANSACTION_COMMAND_COUNTER_ERROR)
+    {
+        Debug("Persistent Command Counter Error!\n");
+    }
 
     // Update cell monitor status
     if(chainInfo.chainStatus == MULTIPLE_CHAIN_BREAK)

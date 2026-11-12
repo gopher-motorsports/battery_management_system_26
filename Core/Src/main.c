@@ -460,7 +460,7 @@ void startPrintTask(void const * argument)
   for(;;)
   {
     runPrintTask();
-    osDelay(1000);
+    osDelay(2000);
   }
   /* USER CODE END 5 */
 }

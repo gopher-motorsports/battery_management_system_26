@@ -109,16 +109,19 @@ void printToCsv()
 
     for(uint8_t i = 0; i < NUM_CELLS_PER_CELL_MONITOR; i++)
     {
-        if(i != (NUM_CELLS_PER_CELL_MONITOR - 1))
-        {
-            printf("%f, ", cellTaskPrintData.cellMonitor->cellVoltage[i]);
-        }
-        else
-        {
-            printf("%f\n", cellTaskPrintData.cellMonitor->cellVoltage[i]);
-        }
+        printf("%f, ", cellTaskPrintData.cellMonitor->cellVoltage[i]);
     }
 
+    // for(uint8_t i = 0; i < NUM_CELLS_PER_CELL_MONITOR; i++)
+    // {
+    //     printf("%f, ", cellTaskPrintData.cellMonitor->dischargePWM[i]);
+    // }
+
+    // printf("%f", cellTaskPrintData.cellMonitor->dieTemp);
+
+    printf("\n");
+
+    printCounter++;
     printCounter++;
 }
 

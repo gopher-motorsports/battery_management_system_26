@@ -21,6 +21,9 @@ typedef struct
     float cellVoltage[NUM_CELLS_PER_CELL_MONITOR];
     SENSOR_STATUS_E cellVoltageStatus[NUM_CELLS_PER_CELL_MONITOR];
 
+    // Calculated discharge pwm
+    float dischargePWM[NUM_CELLS_PER_CELL_MONITOR];
+
     // Cell temp array
     float cellTemp[NUM_CELLS_PER_CELL_MONITOR];
     SENSOR_STATUS_E cellTempStatus[NUM_CELLS_PER_CELL_MONITOR];
@@ -59,6 +62,7 @@ typedef struct
 
     bool balancingEnabled;
     float balancingFloor;
+    float pwmDutyCycle;
 
     float cellSumVoltage;
 
