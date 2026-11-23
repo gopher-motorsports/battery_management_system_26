@@ -32,6 +32,14 @@ static cellMonitorTaskData_S taskData;
 
 cellMonitorTaskData_S publicCellMonitorTaskData;
 
+// Temp ADCs with known hardware problems, indexed [cell monitor][temp ADC].
+// Each ADC reads two cells through the mux, so both cells are ignored.
+static const bool knownBadTempAdc[NUM_CELL_MON][NUM_CELL_TEMP_ADCS] =
+{
+    [5] = { [2] = true },
+    [9] = { [0] = true, [1] = true, [3] = true },
+};
+
 /* ==================================================================== */
 /* =================== LOCAL FUNCTION DECLARATIONS ==================== */
 /* ==================================================================== */
@@ -302,7 +310,7 @@ void runUpdateCellMonitorTask()
                         {
                             taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = BAD;
                         }
-                        else if((i == 5) && (j == 2))
+                        else if(knownBadTempAdc[i][j])
                         {
                             // Ignore these sensors due to hardware issue
                             taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = BAD;
