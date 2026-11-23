@@ -269,15 +269,25 @@ static TRANSACTION_STATUS_E startNewBalancingReadCycle(CHAIN_INFO_S* chainInfoDa
 /* =================== GLOBAL FUNCTION DEFINITIONS ==================== */
 /* ==================================================================== */
 
+// True only if the last updateCellTelemetry() call actually read new ADC values
+static bool adcsReadThisCycle = false;
+
+bool cellTelemetryAdcsRead(void)
+{
+    return adcsReadThisCycle;
+}
+
 TRANSACTION_STATUS_E updateCellTelemetry(CHAIN_INFO_S* chainInfoData, ADBMS_CellMonitorData* cellMonitorData)
 {
     TRANSACTION_STATUS_E telemetryStatus;
 
     static bool initialized = false;
+    adcsReadThisCycle = false;
 
     if(initialized)
     {
         telemetryStatus = runCellMonitorCommandBlock(startNewCellReadCycle, chainInfoData, cellMonitorData);
+        adcsReadThisCycle = ((telemetryStatus == TRANSACTION_SUCCESS) || (telemetryStatus == TRANSACTION_CHAIN_BREAK_ERROR));
 
         if((telemetryStatus == TRANSACTION_SUCCESS) || (telemetryStatus == TRANSACTION_CHAIN_BREAK_ERROR))
         {
@@ -293,6 +303,7 @@ TRANSACTION_STATUS_E updateCellTelemetry(CHAIN_INFO_S* chainInfoData, ADBMS_Cell
     if((!initialized) || (telemetryStatus == TRANSACTION_POR_ERROR))
     {
         Debug("Initializing chain...\n");
+        adcsReadThisCycle = false;
 
         telemetryStatus = runCellMonitorCommandBlock(initCellMonitor, chainInfoData, cellMonitorData);
 

@@ -7,6 +7,7 @@
 
 #include "adbms/adbmsCellMonitor.h"
 #include "debug.h"
+#include <stdbool.h>
 
 /* ==================================================================== */
 /* ============================= DEFINES ============================== */
@@ -21,6 +22,7 @@
 /* ==================================================================== */
 
 TRANSACTION_STATUS_E updateCellTelemetry(CHAIN_INFO_S* chainInfoData, ADBMS_CellMonitorData* cellMonitorData);
+bool cellTelemetryAdcsRead(void);
 
 TRANSACTION_STATUS_E updateCellBalancing(CHAIN_INFO_S* chainInfoData, ADBMS_CellMonitorData* cellMonitorData);
 

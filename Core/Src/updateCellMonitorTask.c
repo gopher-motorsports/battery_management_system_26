@@ -230,95 +230,97 @@ void runUpdateCellMonitorTask()
                 }
             }
         }
-
-        uint32_t tempArrayIndex = 0;
-        float tempArray[NUM_SERIES_CELLS];
-        static uint32_t cellTempStatusInitialized = 0;
-
-        // Filter and assign all cell temps and board temps
-        for(uint32_t i = 0; i < NUM_CELL_MON; i++)
+        
+        if(cellTelemetryAdcsRead())
         {
-            // Cell indexes are offset depending on the mux state, which is set by gpio10
-            uint32_t cellOffset = cellMonitorData[i].configGroupA.gpo10State;
+            uint32_t tempArrayIndex = 0;
+            float tempArray[NUM_SERIES_CELLS];
+            static uint32_t cellTempStatusInitialized = 0;
 
-            // Cell temps
-            for(uint32_t j = 0; j < NUM_CELL_TEMP_ADCS; j++)
-            {
-                // Use lookup table to calculate temperature
-                float cellTemp = lookup(cellMonitorData[i].auxVoltage[j], &cellTempTable);
-                taskData.cellMonitor[i].cellTemp[(j * 2) + cellOffset] = cellTemp;
-
-                if(cellTemp > CELL_TEMP_OUT_OF_RANGE)
-                {
-                    taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = BAD;
-                }
-
-                // Add each temperature to array for filtering
-                if(tempArrayIndex < NUM_SERIES_CELLS)
-                {
-                    tempArray[tempArrayIndex++] = cellTemp;
-                }
-            }
-
-            float boardTemp = lookup(cellMonitorData[i].auxVoltage[BOARD_TEMP_ADC_INDEX], &cellTempTable);
-            if(cellMonitorData[i].configGroupA.gpo10State == 0)
-            {
-                taskData.cellMonitor[i].boardTemp1 = boardTemp;
-                taskData.cellMonitor[i].boardTemp1Status = GOOD;
-            }
-            else if(cellMonitorData[i].configGroupA.gpo10State == 1)
-            {
-                taskData.cellMonitor[i].boardTemp2 = boardTemp;
-                taskData.cellMonitor[i].boardTemp2Status = GOOD;
-            }
-
-            taskData.cellMonitor[i].regTemp = lookup(cellMonitorData[i].auxVoltage[REG_TEMP_ADC_INDEX], &cellTempTable);
-            taskData.cellMonitor[i].regTempStatus = GOOD;
-
-            taskData.cellMonitor[i].dieTemp = cellMonitorData[i].statusGroupA.dieTemp;
-            taskData.cellMonitor[i].dieTempStatus = GOOD;
-        }
-
-        // Calculate median temperature to eliminate outlier temp readings due to cold solder joints
-        // Runs twice upon start up, then does not run again
-        if(cellTempStatusInitialized < 3)
-        {
-            sort(tempArray, tempArrayIndex);
-            float median = tempArray[tempArrayIndex / 2];
-
-            // Set sensor status to BAD if the reading is an outlier
+            // Filter and assign all cell temps and board temps
             for(uint32_t i = 0; i < NUM_CELL_MON; i++)
             {
                 // Cell indexes are offset depending on the mux state, which is set by gpio10
                 uint32_t cellOffset = cellMonitorData[i].configGroupA.gpo10State;
 
+                // Cell temps
                 for(uint32_t j = 0; j < NUM_CELL_TEMP_ADCS; j++)
                 {
-                    float cellTemp = taskData.cellMonitor[i].cellTemp[(j * 2) + cellOffset];
-                
-                    if(fabsf(cellTemp - median) > ALLOWED_TEMP_VARIATION_C)
+                    // Use lookup table to calculate temperature
+                    float cellTemp = lookup(cellMonitorData[i].auxVoltage[j], &cellTempTable);
+                    taskData.cellMonitor[i].cellTemp[(j * 2) + cellOffset] = cellTemp;
+
+                    if(cellTemp > CELL_TEMP_OUT_OF_RANGE)
                     {
                         taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = BAD;
                     }
-                    else if((i == 5) && (j == 2))
+
+                    // Add each temperature to array for filtering
+                    if(tempArrayIndex < NUM_SERIES_CELLS)
                     {
-                        // Ignore these sensors due to hardware issue
-                        taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = BAD;
-                    }
-                    else if((i == 9) && ((j == 0) || (j == 1) || (j == 3)))
-                    {
-                        taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = BAD;
-                    }
-                    else
-                    {
-                        taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = GOOD;
+                        tempArray[tempArrayIndex++] = cellTemp;
                     }
                 }
+
+                float boardTemp = lookup(cellMonitorData[i].auxVoltage[BOARD_TEMP_ADC_INDEX], &cellTempTable);
+                if(cellMonitorData[i].configGroupA.gpo10State == 0)
+                {
+                    taskData.cellMonitor[i].boardTemp1 = boardTemp;
+                    taskData.cellMonitor[i].boardTemp1Status = GOOD;
+                }
+                else if(cellMonitorData[i].configGroupA.gpo10State == 1)
+                {
+                    taskData.cellMonitor[i].boardTemp2 = boardTemp;
+                    taskData.cellMonitor[i].boardTemp2Status = GOOD;
+                }
+
+                taskData.cellMonitor[i].regTemp = lookup(cellMonitorData[i].auxVoltage[REG_TEMP_ADC_INDEX], &cellTempTable);
+                taskData.cellMonitor[i].regTempStatus = GOOD;
+
+                taskData.cellMonitor[i].dieTemp = cellMonitorData[i].statusGroupA.dieTemp;
+                taskData.cellMonitor[i].dieTempStatus = GOOD;
             }
 
-            cellTempStatusInitialized++;
-        }
+            // Calculate median temperature to eliminate outlier temp readings due to cold solder joints
+            // Runs twice upon start up, then does not run again
+            if(cellTempStatusInitialized < 3)
+            {
+                sort(tempArray, tempArrayIndex);
+                float median = tempArray[tempArrayIndex / 2];
 
+                // Set sensor status to BAD if the reading is an outlier
+                for(uint32_t i = 0; i < NUM_CELL_MON; i++)
+                {
+                    // Cell indexes are offset depending on the mux state, which is set by gpio10
+                    uint32_t cellOffset = cellMonitorData[i].configGroupA.gpo10State;
+
+                    for(uint32_t j = 0; j < NUM_CELL_TEMP_ADCS; j++)
+                    {
+                        float cellTemp = taskData.cellMonitor[i].cellTemp[(j * 2) + cellOffset];
+                    
+                        if(fabsf(cellTemp - median) > ALLOWED_TEMP_VARIATION_C)
+                        {
+                            taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = BAD;
+                        }
+                        else if((i == 5) && (j == 2))
+                        {
+                            // Ignore these sensors due to hardware issue
+                            taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = BAD;
+                        }
+                        else if((i == 9) && ((j == 0) || (j == 1) || (j == 3)))
+                        {
+                            taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = BAD;
+                        }
+                        else
+                        {
+                            taskData.cellMonitor[i].cellTempStatus[(j * 2) + cellOffset] = GOOD;
+                        }
+                    }
+                }
+
+                cellTempStatusInitialized++;
+            }
+        }
         updateBatteryStatistics(&taskData);
     }
 
