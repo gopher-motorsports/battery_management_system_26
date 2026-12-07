@@ -10,6 +10,7 @@
 #include "packData.h"
 #include "updateCellMonitorTask.h"
 #include "updatePackMonitorTask.h"
+#include "energyMeter.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -42,6 +43,7 @@
 /* ========================= LOCAL VARIABLES ========================== */
 /* ==================================================================== */
 
+extern CAN_HandleTypeDef hcan1;
 static chargerTaskData_S taskData;
 
 chargerTaskData_S publicChargerTaskData;
@@ -103,7 +105,7 @@ static float getCurrentLimit(float powerLimit, float packVoltage)
 
 void initChargerTask()
 {
-
+    initEnergyMeter(&hcan1);
 }
 
 void runChargerTask()
@@ -116,6 +118,7 @@ void runChargerTask()
     cellTaskData = publicCellMonitorTaskData;
     packTaskData = publicPackMonitorTaskData;
     xTaskResumeAll();
+    runEnergyMeter(&cellTaskData);
 
     // Check if the charger is connected
     bool chargerConnected = (chargerStatusByte.info.last_rx != 0) && ((HAL_GetTick() - chargerStatusByte.info.last_rx) < ELCON_CHARGER_COMM_TIMEOUT);
