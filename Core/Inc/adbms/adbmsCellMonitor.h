@@ -11,7 +11,7 @@
 /* ============================= DEFINES ============================== */
 /* ==================================================================== */
 
-#define NUM_CELLS_PER_CELL_MONITOR  14
+#define NUM_CELLS_PER_CELL_MONITOR  16
 #define NUM_CELL_MONITOR_GPIO       10
 
 #define REGISTER_BYTE0      0

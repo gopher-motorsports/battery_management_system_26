@@ -93,15 +93,13 @@ static TRANSACTION_STATUS_E initCellMonitor(CHAIN_INFO_S* chainInfoData, ADBMS_C
 
     TRANSACTION_STATUS_E status;
 
-    if(chainInfoData->chainStatus != CHAIN_COMPLETE)
+    status = updateChainStatus(chainInfoData);
+    // Ignore all errors except for spi, since the response to all other errors is to reinitialize the chain
+    if(status == TRANSACTION_SPI_ERROR)
     {
-        status = updateChainStatus(chainInfoData);
-        // Ignore all errors except for spi, since the response to all other errors is to reinitialize the chain
-        if(status == TRANSACTION_SPI_ERROR)
-        {
-            return status;
-        }
+        return status;
     }
+
 
     status = clearCellMonitorFlags(chainInfoData);
     if((status != TRANSACTION_SUCCESS) && (status != TRANSACTION_CHAIN_BREAK_ERROR))
@@ -172,7 +170,8 @@ static TRANSACTION_STATUS_E startNewCellReadCycle(CHAIN_INFO_S* chainInfoData, A
 
     // If the chain is broken in any way, attempt to correct the chain at the start of a new cycle
     // If a correction occurs, and a POR error is detected as a result, that will be returned by status
-    if(chainInfoData->chainStatus != CHAIN_COMPLETE)
+    // During testing, we might only connect one isoSPI wire, so we tolerate single chain break
+    if(chainInfoData->chainStatus != CHAIN_COMPLETE && chainInfoData->chainStatus != SINGLE_CHAIN_BREAK)
     {
         status = updateChainStatus(chainInfoData);
         // Ignore all errors except for spi, since the response to all other errors is to reinitialize the chain
@@ -196,12 +195,6 @@ static TRANSACTION_STATUS_E startNewCellReadCycle(CHAIN_INFO_S* chainInfoData, A
         return status;
     }
 
-    // Toggle temperature sensor mux
-    for(uint16_t i = 0; i < NUM_CELL_MON; i++)
-    {
-        cellMonitorData[i].configGroupA.gpo10State ^= 1;
-    }
-
     status = writeCellMonitorConfigA(chainInfoData, cellMonitorData);
     if((status != TRANSACTION_SUCCESS) && (status != TRANSACTION_CHAIN_BREAK_ERROR))
     {
@@ -216,12 +209,6 @@ static TRANSACTION_STATUS_E startNewCellReadCycle(CHAIN_INFO_S* chainInfoData, A
     }
 
     status = writeCellMonitorConfigB(chainInfoData, cellMonitorData);
-    if((status != TRANSACTION_SUCCESS) && (status != TRANSACTION_CHAIN_BREAK_ERROR))
-    {
-        return status;
-    }
-
-    status = startAuxConversions(chainInfoData, AUX_ALL_CHANNELS, AUX_OPEN_WIRE_DISABLED);
     if((status != TRANSACTION_SUCCESS) && (status != TRANSACTION_CHAIN_BREAK_ERROR))
     {
         return status;
@@ -247,19 +234,7 @@ static TRANSACTION_STATUS_E readCellAdcs(CHAIN_INFO_S* chainInfoData, ADBMS_Cell
         }
     }
 
-    status = readCellVoltages(chainInfoData, cellMonitorData, FILTERED_CELL_VOLTAGE);
-    if((status != TRANSACTION_SUCCESS) && (status != TRANSACTION_CHAIN_BREAK_ERROR))
-    {
-        return status;
-    }
-
-    status = readRedundantCellVoltages(chainInfoData, cellMonitorData);
-    if((status != TRANSACTION_SUCCESS) && (status != TRANSACTION_CHAIN_BREAK_ERROR))
-    {
-        return status;
-    }
-
-    return readAuxVoltages(chainInfoData, cellMonitorData);
+    return readCellVoltages(chainInfoData, cellMonitorData, FILTERED_CELL_VOLTAGE);
 }
 
 static TRANSACTION_STATUS_E readDeviceStatus(CHAIN_INFO_S* chainInfoData, ADBMS_CellMonitorData* cellMonitorData)
